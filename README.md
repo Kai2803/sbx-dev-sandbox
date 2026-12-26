@@ -25,6 +25,40 @@ Pin a dated tag (e.g. `claude-code-20261109`) for reproducibility.
 
 Built for `linux/amd64` and `linux/arm64` on every push to `main` and weekly.
 
+## Variants
+
+Specialized toolchains live in `variants/<name>/` and build on top of the base image.
+To add one, create the folder with a `Dockerfile` and add its name to `matrix.variant`
+in `.github/workflows/build.yml`.
+
+| Tag                   | Adds                          | Platform      |
+|-----------------------|-------------------------------|---------------|
+| `claude-code-flutter` | Flutter, Android SDK, adb     | `linux/amd64` |
+
+```console
+sbx run claude --template ghcr.io/kai2803/sbx-dev-sandbox:claude-code-flutter
+```
+
+### Android emulator (on the host, needs `/dev/kvm`)
+
+```console
+docker network create android-emu
+
+docker run -d --name android-emu --restart unless-stopped --device /dev/kvm \
+  --network android-emu \
+  -p 127.0.0.1:5555:5555 -p 127.0.0.1:6080:6080 \
+  -e EMULATOR_DEVICE="Samsung Galaxy S10" -e WEB_VNC=true \
+  -e USER_BEHAVIOR_ANALYTICS=false \
+  budtmo/docker-android:emulator_14.0
+
+sbx policy allow network --sandbox <name> localhost:5555
+```
+
+Access the emulator in the browser:
+```console
+ssh -L 6080:localhost:6080 server
+```
+
 ## Building locally
 
 Build the image, export it, load it into `sbx`, and run it:
@@ -72,3 +106,4 @@ the session link in commits and PRs.
 Bump `MAVEN_VERSION` / `GLAB_VERSION` / `ANSIBLE_VERSION`
 in the `Dockerfile`. When you add or remove a tool,
 update `context/sandbox-environment.md` in the same commit.
+
