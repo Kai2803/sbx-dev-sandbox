@@ -23,7 +23,7 @@ Pin a dated tag (e.g. `claude-code-20261109`) for reproducibility.
 | `claude-code`             | `docker/sandbox-templates:claude-code` |
 | `claude-code-YYYYMMDD`    | same, frozen weekly build             |
 
-Built for `linux/amd64` and `linux/arm64` on every push to `main` and weekly.
+Built for `linux/amd64` on every push to `main` and weekly.
 
 ## Building locally
 

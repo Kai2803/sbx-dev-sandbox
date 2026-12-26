@@ -1,0 +1,80 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1" # weekly, Monday 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-${{ github.ref }}
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      date: ${{ steps.meta.outputs.date }}
+    steps:
+      - id: meta
+        run: |
+          # GHCR needs a lowercase name
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+  base:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        agent: [claude-code]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: AGENT=${{ matrix.agent }}
+          pull: true
+          push: true
+          tags: |
+            ${{ needs.meta.outputs.image }}:${{ matrix.agent }}
+            ${{ needs.meta.outputs.image }}:${{ matrix.agent }}-${{ needs.meta.outputs.date }}
+
+  variants:
+    needs: [meta, base]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: [claude-code]
+        variant: [flutter]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: variants/${{ matrix.variant }}
+          platforms: linux/amd64
+          build-args: BASE=${{ needs.meta.outputs.image }}:${{ matrix.agent }}-${{ needs.meta.outputs.date }}
+          push: true
+          tags: |
+            ${{ needs.meta.outputs.image }}:${{ matrix.agent }}-${{ matrix.variant }}
+            ${{ needs.meta.outputs.image }}:${{ matrix.agent }}-${{ matrix.variant }}-${{ needs.meta.outputs.date }}
+
